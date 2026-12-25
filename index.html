@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>TITAN 480 · 3D 样品卡 DEMO</title>
+<link rel="preconnect" href="https://miaoda.feishu.cn" />
+<link href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #F2EDE3;
+    --panel: #FBF8F1;
+    --ink: #1E2A25;
+    --muted: #6E776F;
+    --line: rgba(30, 42, 37, 0.12);
+    --brass: #A67C45;
+    --brass-soft: rgba(166, 124, 69, 0.16);
+    --green: #2F4A3E;
+    --serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; color: inherit; }
+
+  #app {
+    display: grid;
+    grid-template-columns: minmax(0, 1.28fr) minmax(380px, 0.72fr);
+    height: 100dvh;
+    width: 100%;
+  }
+
+  /* ===== 左：3D 舞台 ===== */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(110% 85% at 42% 36%, #FDFBF6 0%, #F2ECE0 48%, #E4DBC9 100%);
+    isolation: isolate;
+  }
+  .stage::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: radial-gradient(90% 70% at 50% 50%, transparent 55%, rgba(70, 58, 38, 0.10) 100%);
+    pointer-events: none; z-index: 1;
+  }
+  #scene {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+    z-index: 0;
+  }
+  #scene:active { cursor: grabbing; }
+
+  .watermark {
+    position: absolute;
+    left: 28px; bottom: -2.5vw;
+    font-family: var(--serif);
+    font-weight: 900;
+    font-size: clamp(120px, 19vw, 300px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: rgba(30, 42, 37, 0.045);
+    pointer-events: none; user-select: none;
+    z-index: 0;
+    white-space: nowrap;
+  }
+
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 26px 30px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12.5px; letter-spacing: 0.14em; font-weight: 500;
+    color: var(--ink);
+  }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--ink);
+    display: grid; place-items: center;
+    font-family: var(--serif); font-weight: 700; font-size: 13px; letter-spacing: 0;
+  }
+  .chip {
+    font-size: 11.5px; letter-spacing: 0.08em;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .chip i {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #4E8A63; margin-right: 6px; vertical-align: 1px;
+  }
+
+  .hint {
+    position: absolute; left: 50%; bottom: 24px;
+    transform: translateX(-50%);
+    padding: 8px 15px;
+    border-radius: 999px;
+    background: rgba(251, 248, 241, 0.72);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted);
+    white-space: nowrap;
+    z-index: 5; pointer-events: none;
+  }
+
+  /* 热点 */
+  #hotspots { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .hotspot {
+    position: absolute; left: 0; top: 0;
+    width: 26px; height: 26px; margin: -13px 0 0 -13px;
+    padding: 0; border: 0; background: transparent;
+    pointer-events: auto; cursor: pointer;
+    transition: opacity .25s ease;
+  }
+  .hotspot.hidden { opacity: 0; pointer-events: none; }
+  .hotspot .dot {
+    position: absolute; inset: 4px; border-radius: 50%;
+    background: rgba(251, 248, 241, 0.96);
+    border: 1.5px solid var(--ink);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    display: block;
+  }
+  .hotspot .dot::after {
+    content: "";
+    position: absolute; inset: 5px; border-radius: 50%;
+    background: var(--brass);
+  }
+  .hotspot::before {
+    content: "";
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(30, 42, 37, 0.5);
+    animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(0.55); opacity: 0.85; }
+    75%, 100% { transform: scale(1.7); opacity: 0; }
+  }
+  .hotspot .tip {
+    position: absolute; bottom: calc(100% + 12px); left: 50%;
+    transform: translate(-50%, 6px);
+    width: 206px; padding: 12px 13px 13px;
+    border-radius: 12px;
+    background: rgba(251, 248, 241, 0.97);
+    border: 1px solid var(--line);
+    box-shadow: 0 14px 36px rgba(38, 30, 18, 0.18);
+    text-align: left;
+    opacity: 0; visibility: hidden;
+    transition: opacity .2s ease, transform .2s ease, visibility .2s;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .hotspot .tip strong {
+    display: block;
+    font-family: var(--serif); font-weight: 700; font-size: 13.5px;
+    margin-bottom: 4px; color: var(--ink); white-space: nowrap;
+  }
+  .hotspot .tip span {
+    display: block; font-size: 11.5px; line-height: 1.65; color: var(--muted);
+  }
+  .hotspot.open .tip, .hotspot:hover .tip {
+    opacity: 1; visibility: visible; transform: translate(-50%, 0);
+  }
+  .hotspot.open .dot { background: var(--ink); }
+  .hotspot.open .dot::after { background: var(--brass); }
+
+  /* 加载 */
+  #loader {
+    position: absolute; inset: 0; z-index: 8;
+    display: flex; flex-direction: column; gap: 14px;
+    align-items: center; justify-content: center;
+    background: #F4EFE5;
+    font-size: 12.5px; letter-spacing: 0.12em; color: var(--muted);
+    transition: opacity .45s ease, visibility .45s;
+  }
+  #loader.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  .loader-ring {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1.5px solid rgba(30, 42, 37, 0.15);
+    border-top-color: var(--brass);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== 右：产品面板 ===== */
+  .panel {
+    position: relative;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    padding: 52px 44px 34px;
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    z-index: 2;
+  }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 0.22em; font-weight: 500;
+    color: var(--brass); text-transform: uppercase;
+    margin: 0 0 18px;
+  }
+  .title {
+    font-family: var(--serif);
+    font-size: clamp(38px, 3.8vw, 56px);
+    font-weight: 900; line-height: 1.04; letter-spacing: -0.02em;
+    margin: 0 0 10px;
+  }
+  .title small {
+    font-family: var(--sans); font-weight: 300;
+    font-size: 0.32em; letter-spacing: 0.14em; vertical-align: 0.42em;
+    color: var(--muted); margin-left: 8px;
+  }
+  .subtitle {
+    font-size: 14px; letter-spacing: 0.06em; color: var(--muted);
+    margin: 0 0 18px;
+  }
+  .desc {
+    font-size: 13px; line-height: 1.85; color: #44504A;
+    margin: 0 0 26px; max-width: 34em;
+  }
+
+  .divider { height: 1px; background: var(--line); border: 0; margin: 0 0 22px; }
+
+  .swatch-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .swatch-head span:first-child { font-size: 11px; letter-spacing: 0.18em; color: var(--muted); }
+  #colorName { font-family: var(--serif); font-size: 15px; font-weight: 700; }
+  .swatches { display: flex; gap: 12px; margin-bottom: 26px; }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid rgba(30, 42, 37, 0.14);
+    padding: 0; cursor: pointer; position: relative;
+    transition: transform .2s ease;
+  }
+  .swatch:hover { transform: translateY(-2px); }
+  .swatch::after {
+    content: ""; position: absolute; inset: -5px; border-radius: 50%;
+    border: 1px solid transparent; transition: border-color .2s ease;
+  }
+  .swatch.active::after { border-color: var(--ink); }
+  .swatch:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+  .features { display: grid; gap: 0; margin-bottom: 24px; }
+  .feature {
+    display: grid; grid-template-columns: 26px 1fr; gap: 12px;
+    padding: 11px 0; border-bottom: 1px solid var(--line);
+    align-items: baseline;
+  }
+  .feature:first-child { border-top: 1px solid var(--line); }
+  .feature b { font-family: var(--serif); font-size: 12px; color: var(--brass); font-weight: 700; }
+  .feature p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #33403A; }
+  .feature p span { color: var(--muted); }
+
+  .specs {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 10px; margin: 2px 0 26px;
+  }
+  .spec { padding: 11px 10px 10px; background: #F3EEE4; border-radius: 8px; }
+  .spec b { display: block; font-family: var(--serif); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .spec span { display: block; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); margin-top: 3px; }
+
+  .actions { display: flex; gap: 10px; margin-top: auto; }
+  .btn {
+    flex: 1; height: 46px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; letter-spacing: 0.06em;
+    cursor: pointer; transition: transform .18s ease, background .18s ease, color .18s ease;
+    border: 1px solid var(--ink); background: transparent; color: var(--ink);
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--green); border-color: var(--green); color: #F8F4EA; }
+  .btn.primary:hover { background: #24392F; }
+  .btn[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: #fff; }
+
+  .footnote {
+    margin: 16px 0 0; font-size: 10.5px; line-height: 1.7; color: #8C938C;
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== 弹窗 ===== */
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(24, 30, 27, 0.46);
+    backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 22px;
+    opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s;
+  }
+  .modal.open { opacity: 1; visibility: visible; }
+  .modal-card {
+    width: min(440px, 100%);
+    background: #FBF8F1; border-radius: 18px;
+    padding: 30px 28px 26px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
+    transform: translateY(8px); transition: transform .25s ease;
+    position: relative;
+  }
+  .modal.open .modal-card { transform: translateY(0); }
+  .modal-card h3 {
+    font-family: var(--serif); font-size: 23px; font-weight: 900;
+    margin: 0 0 8px; letter-spacing: -0.01em;
+  }
+  .modal-card > p { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin: 0 0 18px; }
+  .steps { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+  .steps li {
+    display: grid; grid-template-columns: 24px 1fr; gap: 10px;
+    font-size: 12.5px; line-height: 1.65; color: #33403A;
+  }
+  .steps li b {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--green); color: #F8F4EA;
+    display: grid; place-items: center; font-size: 11px; font-weight: 500;
+  }
+  .modal-note {
+    font-size: 11px; color: #8C938C; line-height: 1.7;
+    border-top: 1px solid var(--line); padding-top: 14px; margin: 0;
+  }
+  .modal-close {
+    position: absolute; top: 14px; right: 14px;
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 1px solid var(--line); background: transparent;
+    font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted);
+  }
+  .modal-close:hover { background: #F0EAE0; }
+
+  /* ===== 移动端 ===== */
+  @media (max-width: 900px) {
+    body { overflow-y: auto; }
+    #app { display: block; height: auto; min-height: 100dvh; }
+    .stage { height: 58dvh; min-height: 400px; max-height: 620px; }
+    .panel {
+      border-left: 0; border-top: 1px solid var(--line);
+      padding: 26px 22px 38px; overflow: visible;
+    }
+    .topbar { padding: 18px 18px; }
+    .brand { font-size: 11px; }
+    .chip { font-size: 10.5px; padding: 6px 10px; }
+    .hint { bottom: 14px; font-size: 10.5px; }
+    .title { font-size: 38px; }
+    .desc { margin-bottom: 20px; }
+    .actions { margin-top: 8px; }
+    .watermark { left: 14px; font-size: 34vw; }
+    .hotspot .tip { width: 178px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hotspot::before { animation: none; }
+    .loader-ring { animation-duration: 1.8s; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ===== 左：3D 舞台 ===== -->
+  <section class="stage" id="stage" aria-label="3D 产品展示">
+    <canvas id="scene" aria-label="可拖动旋转的 3D 保温杯模型"></canvas>
+    <div class="watermark" aria-hidden="true">480</div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">徐</span>
+        <span>小徐的 3D 样品间 · DEMO</span>
+      </div>
+      <div class="chip"><i></i>可交互 · 手机可开</div>
+    </header>
+
+    <div id="hotspots"></div>
+    <div class="hint">拖动旋转 · 双指缩放 · 点圆点看细节</div>
+
+    <div id="loader">
+      <span class="loader-ring"></span>
+      <span>正在加载 3D 样品…</span>
+    </div>
+  </section>
+
+  <!-- ===== 右：产品面板 ===== -->
+  <aside class="panel" aria-label="产品信息">
+    <p class="eyebrow">TITAN® · VACUUM SERIES 01</p>
+    <h1 class="title">TITAN<small>480</small></h1>
+    <p class="subtitle">钛金属真空保温杯 · 3D 样品卡</p>
+    <p class="desc">双层真空 + 316L 不锈钢内胆，杯盖可拆洗；一杯 480ml，从早上的美式坚持到下午的冰水。四色可选，点色块直接切换。</p>
+
+    <hr class="divider" />
+
+    <div class="swatch-head">
+      <span>颜色 / COLOR</span>
+      <span id="colorName">曜石黑</span>
+    </div>
+    <div class="swatches" id="swatches" role="group" aria-label="颜色选择"></div>
+
+    <div class="features">
+      <div class="feature"><b>01</b><p><strong>360° 旋转看细节</strong> <span>——比图片真实，比视频随点随看。</span></p></div>
+      <div class="feature"><b>02</b><p><strong>颜色实时切换</strong> <span>——同一款的 4 个 SKU，一个页面讲清。</span></p></div>
+      <div class="feature"><b>03</b><p><strong>卖点热点</strong> <span>——参数、材质、工艺都跟着产品走。</span></p></div>
+    </div>
+
+    <div class="specs">
+      <div class="spec"><b>480 ml</b><span>容量</span></div>
+      <div class="spec"><b>286 g</b><span>重量</span></div>
+      <div class="spec"><b>316L</b><span>内胆</span></div>
+      <div class="spec"><b>12 h</b><span>保温</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="btnExplode" type="button" aria-pressed="false">拆开看结构</button>
+      <button class="btn primary" id="btnOpen" type="button">获取同款 →</button>
+    </div>
+    <p class="footnote">本页为 3D 样品卡效果演示（通用款保温杯，非真实在售品牌）；你的产品照片、颜色、参数都可以替换成你自己的。</p>
+  </aside>
+</div>
+
+<!-- ===== 弹窗：获取同款 ===== -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+    <h3 id="modalTitle">把你的产品，做成同款 3D 样品卡</h3>
+    <p>不用装 App，微信里点开就能转、能拆、能换色；发给客户、贴在报价单和样品吊牌上都行。</p>
+    <ol class="steps">
+      <li><b>1</b><span>发我 6–8 张产品照片（白底或自然光）+ 尺寸 + 卖点，24 小时内给方案与报价。</span></li>
+      <li><b>2</b><span>确认后 3 天交付：手机可看的 3D 样品页 + 二维码吊牌图 + 15 秒旋转小视频。</span></li>
+      <li><b>3</b><span>压进微信、1688、独立站、PPT 都可以；后续换色/改参数按次计费。</span></li>
+    </ol>
+    <p class="modal-note">想把自己的产品做成这样的 3D 样品卡？闲鱼 / 小红书搜「小徐的3D样品间」，私信发 6–8 张产品照片即可；单品 499 元、前 5 名体验价 299 元，3 天交付。</p>
+  </div>
+</div>
+
+<script>
+  // 加载兜底：CDN 慢时给提示（非模块脚本，先于 module 执行）
+  setTimeout(function () {
+    if (!window.__DEMO_READY__) {
+      var l = document.getElementById('loader');
+      if (l) l.innerHTML = '<span>3D 加载较慢，请检查网络后刷新</span>';
+    }
+  }, 12000);
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ===== 基础三件套 ===== */
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('scene');
+const loader = document.getElementById('loader');
+const hotspotsLayer = document.getElementById('hotspots');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+// 环境：RoomEnvironment + 三条自发光柔光板，给金属杯身打出竖向高光
+const envScene = new RoomEnvironment();
+const stripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 5.5, 5.5) });
+const stripGeo = new THREE.PlaneGeometry(1.5, 9);
+const stripA = new THREE.Mesh(stripGeo, stripMat);
+stripA.position.set(-5, 1.5, 4); stripA.lookAt(0, 0, 0); envScene.add(stripA);
+const stripB = new THREE.Mesh(stripGeo, stripMat);
+stripB.position.set(5.5, 1.5, 3); stripB.lookAt(0, 0, 0); envScene.add(stripB);
+const stripC = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), stripMat);
+stripC.position.set(0, 6, 2.5); stripC.lookAt(0, 0, 0); envScene.add(stripC);
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+camera.position.set(5.3, 3.1, 8.1);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.05, 0);
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.rotateSpeed = 0.85;
+controls.zoomSpeed = 0.75;
+controls.minDistance = 5.0;
+controls.maxDistance = 11.5;
+controls.minPolarAngle = 0.5;
+controls.maxPolarAngle = 1.62;
+const isStill = new URLSearchParams(location.search).has('still');
+controls.autoRotate = !isStill && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+controls.autoRotateSpeed = 1.1;
+
+/* ===== 灯光 ===== */
+const keyLight = new THREE.DirectionalLight(0xfff3e2, 2.5);
+keyLight.position.set(4.5, 7.5, 5.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 26;
+keyLight.shadow.camera.left = -6;
+keyLight.shadow.camera.right = 6;
+keyLight.shadow.camera.top = 7;
+keyLight.shadow.camera.bottom = -6;
+keyLight.shadow.radius = 6;
+keyLight.shadow.bias = -0.0004;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xcfe0ff, 1.7);
+rimLight.position.set(-5.5, 3.5, -4.5);
+scene.add(rimLight);
+
+const fillLight = new THREE.DirectionalLight(0xffe4c4, 0.75);
+fillLight.position.set(-3.5, 1.2, 4.5);
+scene.add(fillLight);
+
+const softBox = new THREE.DirectionalLight(0xffffff, 1.15);
+softBox.position.set(-2.6, 2.6, 7.5);
+scene.add(softBox);
+
+/* ===== 材质 ===== */
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 1.0, roughness: 0.2, envMapIntensity: 1.25 });
+const linerMat = new THREE.MeshStandardMaterial({ color: 0xcfd4d8, metalness: 1.0, roughness: 0.3, side: THREE.DoubleSide, envMapIntensity: 1.1 });
+const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x2a2d33, metalness: 0.82, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.22, envMapIntensity: 1.45 });
+const capMat = new THREE.MeshPhysicalMaterial({ color: 0x2a2d33, metalness: 0.82, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.22, envMapIntensity: 1.45 });
+
+/* ===== 建模工具 ===== */
+function latheMesh(points, material, segments = 128) {
+  const geometry = new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/* ===== 展台与地面阴影 ===== */
+const plinth = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.92, 2.0, 0.22, 96),
+  new THREE.MeshStandardMaterial({ color: 0xdcd1bb, roughness: 0.9, metalness: 0 })
+);
+plinth.position.y = -2.26;
+plinth.receiveShadow = true;
+scene.add(plinth);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.12 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -2.37;
+floor.receiveShadow = true;
+scene.add(floor);
+
+/* ===== 保温杯 ===== */
+const bottle = new THREE.Group();
+if (isStill) bottle.rotation.y = 0.42;
+scene.add(bottle);
+
+// 杯身外壳
+const body = latheMesh([
+  [0.00, -2.15], [0.45, -2.15], [0.62, -2.13], [0.73, -2.06], [0.79, -1.94], [0.805, -1.78],
+  [0.805, -1.2], [0.805, 0.35], [0.803, 0.72], [0.79, 0.9], [0.76, 1.02], [0.70, 1.09], [0.62, 1.13]
+], bodyMat, 160);
+bottle.add(body);
+
+// 内胆（拆开杯盖后能看到）
+const liner = latheMesh([
+  [0.00, -1.96], [0.50, -1.96], [0.63, -1.88], [0.68, -1.74], [0.68, 0.82], [0.66, 0.98], [0.61, 1.09], [0.60, 1.13]
+], linerMat, 96);
+bottle.add(liner);
+
+const rim = new THREE.Mesh(new THREE.TorusGeometry(0.607, 0.026, 20, 120), steelMat);
+rim.rotation.x = Math.PI / 2;
+rim.position.y = 1.128;
+rim.castShadow = true;
+bottle.add(rim);
+
+// 杯盖
+const capGroup = new THREE.Group();
+bottle.add(capGroup);
+const capMesh = latheMesh([
+  [0.615, 1.13], [0.64, 1.16], [0.69, 1.24], [0.71, 1.36], [0.71, 1.86],
+  [0.695, 1.98], [0.63, 2.07], [0.52, 2.13], [0.30, 2.155], [0.00, 2.16]
+], capMat, 160);
+capGroup.add(capMesh);
+
+const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.705, 0.03, 20, 120), steelMat);
+capRing.rotation.x = Math.PI / 2;
+capRing.position.y = 1.265;
+capRing.castShadow = true;
+capGroup.add(capRing);
+
+const capDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.024, 64), steelMat);
+capDisc.position.y = 2.168;
+capGroup.add(capDisc);
+
+// 杯身字样（Canvas 贴图，环绕正面）
+function makeLabelTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1200; c.height = 800;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 1200, 800);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '500 30px "Noto Sans SC", sans-serif';
+  ctx.fillText('V A C U U M   S E R I E S   /   0 1', 600, 218);
+  ctx.font = '700 178px "Noto Serif SC", Georgia, serif';
+  ctx.fillText('TITAN', 600, 388);
+  ctx.font = '500 32px "Noto Sans SC", sans-serif';
+  ctx.fillText('VACUUM INSULATED  ·  480 ml  ·  316L', 600, 548);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+const labelMat = new THREE.MeshBasicMaterial({ map: makeLabelTexture(), transparent: true, depthWrite: false, toneMapped: false, side: THREE.FrontSide });
+const labelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.814, 0.814, 0.78, 96, 1, true, -0.725, 1.45), labelMat);
+labelMesh.position.y = 0.28;
+bottle.add(labelMesh);
+
+/* ===== 颜色切换 ===== */
+const COLORS = [
+  { name: '曜石黑', hex: '#2f333a', metalness: 0.82, roughness: 0.28, ink: '#f5efe2' },
+  { name: '雾银', hex: '#d5d7d9', metalness: 0.95, roughness: 0.30, ink: '#3a3d3a' },
+  { name: '松石绿', hex: '#4f6a5c', metalness: 0.50, roughness: 0.44, ink: '#f5efe2' },
+  { name: '暖砂白', hex: '#e6d7c0', metalness: 0.40, roughness: 0.50, ink: '#413f38' }
+];
+const swatchesBox = document.getElementById('swatches');
+const colorNameEl = document.getElementById('colorName');
+const swatchBtns = COLORS.map((cfg, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'swatch' + (i === 0 ? ' active' : '');
+  btn.type = 'button';
+  btn.style.background = cfg.hex;
+  btn.setAttribute('aria-label', '切换颜色：' + cfg.name);
+  btn.addEventListener('click', () => applyColor(i));
+  swatchesBox.appendChild(btn);
+  return btn;
+});
+function applyColor(index) {
+  const cfg = COLORS[index];
+  [bodyMat, capMat].forEach(m => {
+    m.color.set(cfg.hex);
+    m.metalness = cfg.metalness;
+    m.roughness = cfg.roughness;
+  });
+  labelMat.color.set(cfg.ink);
+  colorNameEl.textContent = cfg.name;
+  swatchBtns.forEach((b, i) => b.classList.toggle('active', i === index));
+}
+applyColor(0);
+
+/* ===== 3D 热点 ===== */
+const hotspotsData = [
+  {
+    pos: new THREE.Vector3(0.36, 1.83, 0.61),
+    normal: new THREE.Vector3(0.45, 0.3, 0.84).normalize(),
+    title: '旋盖密封 · 可拆洗',
+    desc: '杯盖一拧即开；拆开后是 316L 真空内胆，密封圈可单独清洗。',
+    onCap: true
+  },
+  {
+    pos: new THREE.Vector3(-0.38, 0.10, 0.71),
+    normal: new THREE.Vector3(-0.47, 0.0, 0.88).normalize(),
+    title: '316L 真空内胆',
+    desc: '双层真空结构，热水 12 小时依旧烫口；不串味、好清洗。',
+    onCap: false
+  },
+  {
+    pos: new THREE.Vector3(-0.32, -1.82, 0.74),
+    normal: new THREE.Vector3(-0.4, -0.05, 0.92).normalize(),
+    title: '防滑硅胶底垫',
+    desc: '静音放置不刮桌，杯底收边更耐磕。',
+    onCap: false
+  }
+];
+const hotspotEls = hotspotsData.map((h) => {
+  const el = document.createElement('button');
+  el.className = 'hotspot';
+  el.type = 'button';
+  el.setAttribute('aria-label', h.title);
+  el.innerHTML = '<span class="dot"></span><span class="tip"><strong>' + h.title + '</strong><span>' + h.desc + '</span></span>';
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = el.classList.contains('open');
+    hotspotEls.forEach(x => x.classList.remove('open'));
+    if (!isOpen) el.classList.add('open');
+  });
+  hotspotsLayer.appendChild(el);
+  return el;
+});
+canvas.addEventListener('pointerdown', () => hotspotEls.forEach(x => x.classList.remove('open')));
+
+const tmpV = new THREE.Vector3();
+const tmpN = new THREE.Vector3();
+const camDir = new THREE.Vector3();
+function updateHotspots() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  hotspotsData.forEach((item, i) => {
+    const el = hotspotEls[i];
+    tmpV.copy(item.pos).applyMatrix4(bottle.matrixWorld);
+    if (item.onCap) tmpV.y += explodeT * 0.65;
+    tmpN.copy(item.normal).applyQuaternion(bottle.quaternion).normalize();
+    camDir.copy(camera.position).sub(tmpV).normalize();
+    const facing = tmpN.dot(camDir);
+    const p = tmpV.clone().project(camera);
+    const x = (p.x * 0.5 + 0.5) * w;
+    const y = (-p.y * 0.5 + 0.5) * h;
+    el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    el.classList.toggle('hidden', !(facing > 0.05 && p.z < 1));
+  });
+}
+
+/* ===== 拆开看结构 ===== */
+let exploded = false;
+let explodeT = 0;
+const btnExplode = document.getElementById('btnExplode');
+btnExplode.addEventListener('click', () => {
+  exploded = !exploded;
+  btnExplode.setAttribute('aria-pressed', String(exploded));
+  btnExplode.textContent = exploded ? '合上杯盖' : '拆开看结构';
+  hotspotEls.forEach(x => x.classList.remove('open'));
+});
+
+/* ===== 自动旋转：用户操作时暂停，7 秒后恢复 ===== */
+let resumeTimer = null;
+controls.addEventListener('start', () => {
+  controls.autoRotate = false;
+  if (resumeTimer) clearTimeout(resumeTimer);
+});
+controls.addEventListener('end', () => {
+  if (resumeTimer) clearTimeout(resumeTimer);
+  resumeTimer = setTimeout(() => { controls.autoRotate = true; }, 7000);
+});
+
+/* ===== 弹窗 ===== */
+const modal = document.getElementById('modal');
+document.getElementById('btnOpen').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('modalClose').addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.remove('open'); });
+
+/* ===== 尺寸自适应 ===== */
+function resize() {
+  const w = stage.clientWidth || 1;
+  const h = stage.clientHeight || 1;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+/* ===== 渲染循环 ===== */
+let firstFrame = true;
+function animate() {
+  requestAnimationFrame(animate);
+  // 拆解缓动
+  const target = exploded ? 1 : 0;
+  explodeT += (target - explodeT) * 0.085;
+  capGroup.position.y = explodeT * 0.65;
+  capGroup.rotation.y = explodeT * 0.35;
+  controls.target.y += ((0.05 + explodeT * 0.35) - controls.target.y) * 0.08;
+  controls.update();
+  bottle.updateMatrixWorld();
+  updateHotspots();
+  renderer.render(scene, camera);
+  if (firstFrame) {
+    firstFrame = false;
+    window.__DEMO_READY__ = true;
+    loader.classList.add('hide');
+  }
+}
+animate();
+</script>
+</body>
+</html>
